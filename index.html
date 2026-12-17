@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBDLE - Adivina el Asesino</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter y Cinzel para el toque gótico/terror -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        title: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        dbd: {
+                            bg: '#0a0a0c',
+                            card: '#121215',
+                            border: '#27272a',
+                            red: '#dc2626',
+                            brightRed: '#ef4444',
+                            darkRed: '#450a0a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0a0a0c;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(220, 38, 38, 0.22) 0%, transparent 55%),
+                radial-gradient(circle at 80% 80%, rgba(69, 10, 10, 0.18) 0%, transparent 45%);
+            background-attachment: fixed;
+            color: #f4f4f5;
+            min-height: 100vh;
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #991b1b;
+        }
+
+        /* Animación secuencial tipo Flip / Reveal */
+        @keyframes flipReveal {
+            0% {
+                transform: rotateX(90deg);
+                opacity: 0;
+            }
+            100% {
+                transform: rotateX(0deg);
+                opacity: 1;
+            }
+        }
+
+        .cell-reveal {
+            opacity: 0;
+            animation: flipReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Estados de las celdas */
+        .cell-correct {
+            background: linear-gradient(145deg, #166534, #14532d);
+            border: 1px solid #22c55e;
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
+        }
+        .cell-partial {
+            background: linear-gradient(145deg, #b45309, #92400e);
+            border: 1px solid #f59e0b;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+        }
+        .cell-wrong {
+            background: linear-gradient(145deg, #7f1d1d, #450a0a);
+            border: 1px solid #ef4444;
+        }
+        .cell-killer {
+            background: linear-gradient(145deg, #1f1f23, #141417);
+            border: 1px solid #3f3f46;
+        }
+
+        /* Animación de aparición de emoji */
+        @keyframes emojiPop {
+            0% { transform: scale(0.5) rotate(-10deg); opacity: 0; }
+            70% { transform: scale(1.12) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .emoji-pop {
+            animation: emojiPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Efecto de neblina sutil en el título */
+        .title-glow {
+            text-shadow: 0 0 20px rgba(225, 29, 72, 0.45), 0 2px 4px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Animación de modal */
+        @keyframes modalPop {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .modal-pop {
+            animation: modalPop 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-rose-700 selection:text-white">
+
+    <!-- Contenedor Principal -->
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-8 flex flex-col min-h-screen">
+        
+        <!-- Cabecera -->
+        <header class="text-center mb-5 sm:mb-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/60 border border-red-800/60 text-red-300 text-xs font-semibold tracking-widest uppercase mb-3">
+                <i class="fa-solid fa-skull"></i> Dead by Daylight • 44 Asesinos
+            </div>
+            <h1 class="font-title text-4xl sm:text-5xl md:text-6xl font-black tracking-wider text-white title-glow">
+                DBD<span class="text-red-600">LE</span>
+            </h1>
+            <p class="text-zinc-400 mt-2 text-sm sm:text-base max-w-xl mx-auto">
+                Adivina el Asesino secreto con la menor cantidad de intentos en modo Clásico o Emojis.
+            </p>
+
+            <!-- Selector de Modo de Juego -->
+            <div class="inline-flex p-1 mt-5 bg-dbd-card border border-dbd-border rounded-xl shadow-lg">
+                <button id="tab-classic" class="px-5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-red-600 text-white shadow">
+                    <i class="fa-solid fa-table-cells"></i> Clásico
+                </button>
+                <button id="tab-emoji" class="px-5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-zinc-400 hover:text-white">
+                    <i class="fa-regular fa-face-grin-squint"></i> Emojis
+                </button>
+            </div>
+            
+            <!-- Estadísticas y acciones rápidas -->
+            <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-4">
+                <div class="bg-dbd-card border border-dbd-border rounded-lg px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5">
+                    <span class="text-zinc-400">Intentos:</span>
+                    <span id="attempt-count" class="font-bold text-white">0</span>
+                </div>
+                <div class="bg-dbd-card border border-dbd-border rounded-lg px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5" title="Partidas ganadas en este modo">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <span id="stat-wins" class="font-bold text-white">0</span>
+                </div>
+                <div class="bg-dbd-card border border-dbd-border rounded-lg px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5" title="Racha actual / Mejor racha">
+                    <i class="fa-solid fa-fire text-orange-500"></i>
+                    <span id="stat-streak" class="font-bold text-white">0</span>
+                    <span class="text-zinc-500 text-xs">/ <span id="stat-best">0</span></span>
+                </div>
+                <button id="btn-rules" class="bg-dbd-card hover:bg-zinc-800 border border-dbd-border text-zinc-200 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+                    <i class="fa-regular fa-circle-question text-red-400"></i> Ayuda
+                </button>
+                <button id="btn-give-up" class="bg-dbd-card hover:bg-red-950/70 border border-dbd-border hover:border-red-800 text-zinc-300 hover:text-red-200 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-flag text-red-500"></i> Rendirse
+                </button>
+                <button id="btn-reset" class="bg-red-600 hover:bg-red-500 text-white rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition shadow-lg shadow-red-950/50 flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i> Nuevo
+                </button>
+            </div>
+        </header>
+
+        <!-- Panel del Modo Emojis (oculto en modo clásico) -->
+        <section id="emoji-mode-panel" class="hidden max-w-xl mx-auto w-full mb-6">
+            <div class="bg-dbd-card border border-zinc-800 rounded-2xl p-5 sm:p-6 text-center shadow-xl">
+                <div class="text-xs font-semibold uppercase tracking-widest text-red-400 mb-3">
+                    Adivina al asesino por sus emojis
+                </div>
+                <div id="emoji-slots" class="grid grid-cols-4 gap-3 sm:gap-4 mb-3">
+                    <!-- Los 4 slots se generan dinámicamente -->
+                </div>
+                <p id="emoji-hint-status" class="text-xs text-zinc-400">
+                    Cada intento fallido desbloquea un nuevo emoji pista.
+                </p>
+            </div>
+        </section>
+
+        <!-- Sección de Pistas Desbloqueables -->
+        <section class="max-w-2xl mx-auto w-full mb-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Pista 1: Poder (4 intentos) -->
+            <div id="clue-1-box" class="bg-dbd-card/90 border border-dbd-border rounded-xl p-3.5 flex items-center gap-3 transition-all">
+                <div id="clue-1-icon" class="w-10 h-10 rounded-lg bg-zinc-800/80 border border-zinc-700 flex items-center justify-center text-zinc-500 shrink-0">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                        Pista 1: Poder
+                        <span id="clue-1-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">en 4</span>
+                    </div>
+                    <p id="clue-1-text" class="text-sm font-medium text-zinc-500 truncate">Bloqueado hasta el 4º intento</p>
+                </div>
+            </div>
+
+            <!-- Pista 2: Lore / Aspecto (7 intentos) -->
+            <div id="clue-2-box" class="bg-dbd-card/90 border border-dbd-border rounded-xl p-3.5 flex items-center gap-3 transition-all">
+                <div id="clue-2-icon" class="w-10 h-10 rounded-lg bg-zinc-800/80 border border-zinc-700 flex items-center justify-center text-zinc-500 shrink-0">
+                    <i class="fa-solid fa-scroll"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                        Pista 2: Lore / Aspecto
+                        <span id="clue-2-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">en 7</span>
+                    </div>
+                    <p id="clue-2-text" class="text-sm font-medium text-zinc-500 truncate">Bloqueado hasta el 7º intento</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Buscador con Autocompletado -->
+        <section class="max-w-xl mx-auto w-full mb-8 relative z-30">
+            <div class="relative flex items-center">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 text-zinc-400 pointer-events-none"></i>
+                <input 
+                    type="text" 
+                    id="killer-input" 
+                    autocomplete="off"
+                    placeholder="Escribe el nombre de un asesino (ej. Trampero, Ghost Face...)"
+                    class="w-full bg-dbd-card border-2 border-zinc-700 focus:border-rose-600 rounded-xl py-3.5 pl-11 pr-28 text-white placeholder-zinc-500 outline-none transition shadow-xl text-sm sm:text-base"
+                >
+                <button 
+                    id="btn-submit"
+                    class="absolute right-2 bg-rose-700 hover:bg-rose-600 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-semibold px-4 py-2 rounded-lg text-sm transition cursor-pointer disabled:cursor-not-allowed"
+                >
+                    Enviar
+                </button>
+            </div>
+
+            <!-- Lista desplegable de autocompletado -->
+            <ul 
+                id="autocomplete-list" 
+                class="hidden absolute left-0 right-0 mt-2 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl max-h-64 overflow-y-auto divide-y divide-zinc-800/80 z-40"
+            ></ul>
+        </section>
+
+        <!-- Tabla de Resultados -->
+        <section class="w-full flex-grow">
+            <!-- Vista Clásica -->
+            <div id="classic-view" class="overflow-x-auto pb-4">
+                <div class="min-w-[900px]">
+                    <!-- Encabezados de la tabla -->
+                    <div class="grid grid-cols-8 gap-2 mb-2 px-1 text-center text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Asesino</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Género</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Reino / Origen</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Ataque</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Año</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Altura</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Velocidad</div>
+                        <div class="py-2 bg-zinc-900/70 rounded-lg border border-zinc-800">Radio Terror</div>
+                    </div>
+
+                    <!-- Contenedor donde se añaden las filas -->
+                    <div id="guesses-container" class="flex flex-col gap-2 px-1">
+                        <!-- Mensaje vacío inicial -->
+                        <div id="empty-state" class="text-center py-12 bg-dbd-card/40 border border-dashed border-zinc-800 rounded-xl text-zinc-500">
+                            <i class="fa-solid fa-skull-crossbones text-3xl mb-2 opacity-40"></i>
+                            <p class="text-sm">Selecciona un asesino arriba para comenzar la cacería.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vista Emojis (lista de intentos) -->
+            <div id="emoji-guesses-view" class="hidden max-w-xl mx-auto w-full pb-4">
+                <div id="emoji-guesses-container" class="flex flex-col gap-2"></div>
+            </div>
+        </section>
+
+        <!-- Leyenda de colores -->
+        <footer class="mt-8 pt-6 border-t border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
+            <div class="flex flex-wrap items-center justify-center gap-4">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3.5 h-3.5 rounded bg-green-700 border border-green-500 inline-block"></span>
+                    <span>Correcto</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3.5 h-3.5 rounded bg-amber-700 border border-amber-500 inline-block"></span>
+                    <span>Parcial</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3.5 h-3.5 rounded bg-red-900 border border-red-500 inline-block"></span>
+                    <span>Incorrecto</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-white">↑ / ↓</span>
+                    <span>Mayor / menor valor secreto</span>
+                </div>
+            </div>
+            <div class="text-zinc-500">
+                Inspirado en dbdle.net • 44 Asesinos actuales
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modal de Victoria / Derrota -->
+    <div id="end-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-pop bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl relative overflow-hidden">
+            <div id="modal-accent-bar" class="absolute top-0 left-0 right-0 h-1.5 bg-emerald-500"></div>
+            
+            <div id="modal-icon" class="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center text-3xl"></div>
+            <h2 id="modal-title" class="font-title text-2xl sm:text-3xl font-bold text-white mb-1"></h2>
+            <p id="modal-subtitle" class="text-zinc-400 text-sm mb-4"></p>
+
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 mb-5 text-left">
+                <div class="text-center mb-3 pb-3 border-b border-zinc-800">
+                    <div class="text-2xl mb-1" id="modal-killer-emojis"></div>
+                    <div class="text-xs uppercase tracking-widest text-red-400 font-semibold">Asesino Secreto</div>
+                    <div id="modal-killer-name" class="text-xl font-bold text-white mt-0.5"></div>
+                    <div id="modal-killer-en" class="text-xs text-zinc-400"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-y-2 gap-x-4 text-xs sm:text-sm">
+                    <div><span class="text-zinc-500">Género:</span> <span id="m-gender" class="text-zinc-200 font-medium"></span></div>
+                    <div><span class="text-zinc-500">Reino:</span> <span id="m-realm" class="text-zinc-200 font-medium"></span></div>
+                    <div><span class="text-zinc-500">Ataque:</span> <span id="m-attack" class="text-zinc-200 font-medium"></span></div>
+                    <div><span class="text-zinc-500">Año:</span> <span id="m-year" class="text-zinc-200 font-medium"></span></div>
+                    <div><span class="text-zinc-500">Altura:</span> <span id="m-height" class="text-zinc-200 font-medium"></span></div>
+                    <div><span class="text-zinc-500">Velocidad:</span> <span id="m-speed" class="text-zinc-200 font-medium"></span></div>
+                    <div><span class="text-zinc-500">Terror:</span> <span id="m-terror" class="text-zinc-200 font-medium"></span></div>
+                    <div class="col-span-2"><span class="text-zinc-500">Poder:</span> <span id="m-power" class="text-red-300 font-medium"></span></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="modal-share-btn" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-nodes"></i> Compartir resultado
+                </button>
+                <div class="flex gap-2.5">
+                    <button id="modal-close-btn" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold py-2.5 rounded-xl transition">
+                        Ver tabla
+                    </button>
+                    <button id="modal-play-again" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-semibold py-2.5 rounded-xl transition shadow-lg shadow-red-950/60">
+                        Jugar de nuevo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Cómo Jugar -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-pop bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-title text-xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-book-skull text-rose-500"></i> Cómo jugar
+                </h2>
+                <button id="rules-close" class="text-zinc-400 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <ul class="space-y-3 text-sm text-zinc-300">
+                <li class="flex gap-2.5">
+                    <i class="fa-solid fa-table-cells text-red-400 mt-1"></i>
+                    <span><strong>Modo Clásico:</strong> Compara Género (Masculino / Femenino / Otro / Desconocido), Reino/Origen, Ataque (Melé / Melé y distancia), Año, Altura (Bajo / Medio / Alto), Velocidad y Radio de Terror.</span>
+                </li>
+                <li class="flex gap-2.5">
+                    <i class="fa-regular fa-face-grin-squint text-amber-400 mt-1"></i>
+                    <span><strong>Modo Emojis:</strong> Empiezas con 1 emoji pista y con cada fallo se desbloquea otro (hasta 4 emojis).</span>
+                </li>
+                <li class="flex gap-2.5">
+                    <span class="w-4 h-4 rounded bg-green-700 border border-green-500 shrink-0 mt-0.5"></span>
+                    <span><strong>Verde:</strong> Coincidencia exacta.</span>
+                </li>
+                <li class="flex gap-2.5">
+                    <span class="w-4 h-4 rounded bg-amber-700 border border-amber-500 shrink-0 mt-0.5"></span>
+                    <span><strong>Ámbar:</strong> Coincidencia parcial (ej. Género múltiple o mismo tipo de origen).</span>
+                </li>
+                <li class="flex gap-2.5">
+                    <span class="font-bold text-white shrink-0">↑ ↓</span>
+                    <span>Indica si el valor secreto es mayor (↑) o menor (↓).</span>
+                </li>
+            </ul>
+            <button id="rules-ok" class="w-full mt-6 bg-rose-700 hover:bg-rose-600 text-white font-semibold py-2.5 rounded-xl transition">
+                ¡Entendido!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Base de datos completa de los 39 Asesinos actuales de Dead by Daylight (hasta 2025/2026).
+         * Incluye:
+         * - realm: Reino o procedencia ("Original" o "Licencia")
+         * - height: Altura aproximada en cm para comparación numérica con flechas ↑ / ↓
+         * - emojis: Array de 4 emojis representativos para el Modo Emojis
+         */
+        const KILLERS = [
+            { id: 1, name: "El Trampero", en: "The Trapper", gender: "Masculino", realm: "Original", attack: "Melé", year: 2016, height: 196, speed: 4.6, terror: 32, power: "Trampa para osos", lore: "La mascota de DBD; lleva una máscara sonriente y ganchos en los hombros.", emojis: ["🪤", "🐻", "🌲", "😷"] },
+            { id: 2, name: "El Espectro", en: "The Wraith", gender: "Masculino", realm: "Original", attack: "Melé", year: 2016, height: 198, speed: 4.6, terror: 32, speeds: [4.6, 6.0], speedNote: "6.0 m/s invisible", power: "Campana de los lamentos", lore: "Antiguo trabajador de un desguace que se vuelve invisible al tocar su campana.", emojis: ["🔔", "👻", "🚗", "🪓"] },
+            { id: 3, name: "El Pueblerino", en: "The Hillbilly", gender: "Masculino", realm: "Original", attack: "Melé", year: 2016, height: 195, speed: 4.6, terror: 32, speeds: [4.6, 10.12], speedNote: "10.12 m/s motosierra", power: "Motosierra", lore: "Corre a toda velocidad por el mapa con una motosierra y un martillo.", emojis: ["⛓️", "🪚", "🚜", "🏃"] },
+            { id: 4, name: "La Enfermera", en: "The Nurse", gender: "Femenino", realm: "Original", attack: "Melé", year: 2016, height: 175, speed: 3.85, terror: 32, speeds: [3.85, 13.33], speedNote: "13.33 m/s blink", power: "El último aliento de Spencer", lore: "Flota sobre el suelo y atraviesa paredes teletransportándose con un chillido.", emojis: ["🩺", "🏥", "💨", "😱"] },
+            { id: 5, name: "La Forma", en: "The Shape / Michael Myers", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2016, height: 190, speed: 4.6, terror: 16, speeds: [4.2, 4.6], speedNote: "4.2 Fase I / 4.6 II-III", power: "Mal interior", lore: "Icónico asesino de Halloween que acecha desde las sombras con una máscara blanca.", emojis: ["🎃", "🔪", "👀", "🏠"] },
+            { id: 6, name: "La Bruja", en: "The Hag", gender: "Femenino", realm: "Original", attack: "Melé", year: 2016, height: 160, speed: 4.4, terror: 24, power: "Catalizador ennegrecido", lore: "Dibuja símbolos de barro en el suelo para teletransportarse cuando los pisan.", emojis: ["🌿", "🔺", "🧟‍♀️", "🩸"] },
+            { id: 7, name: "El Doctor", en: "The Doctor", gender: "Masculino", realm: "Original", attack: "Melé y distancia", year: 2017, height: 195, speed: 4.6, terror: 32, power: "Chispa de Carter", lore: "Su risa maníaca y descargas eléctricas vuelven locos a los supervivientes.", emojis: ["⚡", "🧠", "💉", "😂"] },
+            { id: 8, name: "La Cazadora", en: "The Huntress", gender: "Femenino", realm: "Original", attack: "Melé y distancia", year: 2017, height: 195, speed: 4.4, terror: 20, power: "Hachuelas de caza", lore: "Tararea una canción de cuna inquietante mientras lanza hachas desde lejos.", emojis: ["🪓", "🐰", "🎶", "🌲"] },
+            { id: 9, name: "El Caníbal", en: "The Cannibal / Leatherface", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2017, height: 193, speed: 4.6, terror: 32, speeds: [4.6, 5.29], speedNote: "5.29 m/s motosierra", power: "Motosierra de Bubba", lore: "De La Matanza de Texas; famoso por proteger su sótano con su motosierra.", emojis: ["🪚", "🍖", "🔨", "🏚️"] },
+            { id: 10, name: "La Pesadilla", en: "The Nightmare / Freddy Krueger", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2017, height: 178, speed: 4.6, terror: 32, power: "Demonio de los sueños", lore: "Lleva un sombrero fedora, suéter a rayas y un guante con cuchillas.", emojis: ["😴", "🔥", "🎩", "🖐️"] },
+            { id: 11, name: "La Cerda", en: "The Pig / Amanda", gender: "Femenino", realm: "Licencia", attack: "Melé", year: 2018, height: 172, speed: 4.6, terror: 32, speeds: [3.6, 4.6, 6.9], speedNote: "3.6 agach. / 6.9 emboscada", power: "Bautismo de Jigsaw", lore: "Se agacha para ocultar su terror y coloca trampas mortales en la cabeza.", emojis: ["🐷", "⚙️", "⏱️", "🧩"] },
+            { id: 12, name: "El Payaso", en: "The Clown", gender: "Masculino", realm: "Original", attack: "Melé y distancia", year: 2018, height: 192, speed: 4.6, terror: 32, power: "El tónico del más allá", lore: "Colecciona dedos y lanza botellas de gas que nublan la visión y ralentizan.", emojis: ["🤡", "🧪", "🎪", "👆"] },
+            { id: 13, name: "El Espíritu", en: "The Spirit", gender: "Femenino", realm: "Original", attack: "Melé", year: 2018, height: 170, speed: 4.4, terror: 24, speeds: [4.4, 7.04], speedNote: "7.04 m/s en fase", power: "Tormento de Yamaoka", lore: "Sus extremidades flotan cortadas; desaparece para entrar en el plano etéreo.", emojis: ["🗡️", "👻", "🩸", "🎐"] },
+            { id: 14, name: "La Legión", en: "The Legion", gender: "Otro", realm: "Original", attack: "Melé", year: 2018, height: 176, speed: 4.6, terror: 32, speeds: [4.6, 5.2], speedNote: "5.2+ m/s frenesí", power: "Frenesí salvaje", lore: "Un grupo de cuatro adolescentes enmascarados que corren aplicando herida profunda.", emojis: ["🎭", "🔪", "🏃", "🎧"] },
+            { id: 15, name: "La Plaga", en: "The Plague", gender: "Femenino", realm: "Original", attack: "Melé y distancia", year: 2019, height: 195, speed: 4.6, terror: 32, power: "Purga vil", lore: "Sacerdotisa babilónica que infecta objetos y supervivientes con su vómito.", emojis: ["🤮", "🦠", "⛪", "⛲"] },
+            { id: 16, name: "Ghost Face", en: "The Ghost Face", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2019, height: 180, speed: 4.6, terror: 32, speeds: [3.8, 4.6], speedNote: "3.8 agachado", power: "Velo de la noche", lore: "Se agacha y se asoma por las esquinas para marcar a sus víctimas en sigilo.", emojis: ["👻", "📞", "📸", "🔪"] },
+            { id: 17, name: "El Demogorgon", en: "The Demogorgon", gender: "Desconocido", realm: "Licencia", attack: "Melé", year: 2019, height: 215, speed: 4.6, terror: 32, speeds: [4.6, 18.4], speedNote: "18.4 m/s abalanzar", power: "Desde el abismo", lore: "Criatura de Stranger Things que abre portales en el suelo y se lanza con un rugido.", emojis: ["🌺", "🕳️", "👾", "🐾"] },
+            { id: 18, name: "El Oni", en: "The Oni", gender: "Masculino", realm: "Original", attack: "Melé", year: 2019, height: 205, speed: 4.6, terror: 32, speeds: [4.6, 7.82], speedNote: "7.82 m/s embestida", power: "Ira de Yamaoka", lore: "Guerrero samurái que absorbe sangre para desatar su furia con un garrote gigante.", emojis: ["👹", "🩸", "⚔️", "😡"] },
+            { id: 19, name: "El Arponero", en: "The Deathslinger", gender: "Masculino", realm: "Original", attack: "Melé y distancia", year: 2020, height: 195, speed: 4.4, terror: 32, power: "El Redentor", lore: "Vaquero inventor que dispara un arpón con cadena para arrastrar a sus presas.", emojis: ["🤠", "🔫", "⛓️", "🐎"] },
+            { id: 20, name: "El Verdugo", en: "The Executioner / Pyramid Head", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2020, height: 205, speed: 4.6, terror: 32, power: "Ritos del juicio", lore: "De Silent Hill; arrastra una enorme espada y envía supervivientes a jaulas.", emojis: ["🔺", "🗡️", "🌫️", "⛓️"] },
+            { id: 21, name: "El Deterioro", en: "The Blight", gender: "Masculino", realm: "Original", attack: "Melé", year: 2020, height: 182, speed: 4.6, terror: 32, speeds: [4.6, 9.2], speedNote: "9.2 m/s carrera", power: "Corrupción deteriorada", lore: "Alquimista adicto a un suero naranja que rebota contra las paredes a gran velocidad.", emojis: ["💉", "🟠", "💨", "🧪"] },
+            { id: 22, name: "Los Gemelos", en: "The Twins", gender: "Otro", realm: "Original", attack: "Melé", year: 2020, height: 178, speed: 4.6, terror: 32, speeds: [4.6, 6.0], speedNote: "6.0 m/s Victor", power: "Vínculo de sangre", lore: "Charlotte lleva a su pequeño hermano Victor en el pecho y lo libera para cazar.", emojis: ["👯", "👶", "🇫🇷", "🪓"] },
+            { id: 23, name: "El Embaucador", en: "The Trickster", gender: "Masculino", realm: "Original", attack: "Melé y distancia", year: 2021, height: 178, speed: 4.4, terror: 32, power: "Hora del espectáculo", lore: "Estrella de K-Pop con abrigo amarillo que lanza decenas de cuchillos brillantes.", emojis: ["🎤", "🗡️", "✨", "🇰🇷"] },
+            { id: 24, name: "Némesis", en: "The Nemesis", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2021, height: 225, speed: 4.6, terror: 32, power: "Virus-T", lore: "Bioarma de Resident Evil acompañada por dos zombis que patrullan el mapa.", emojis: ["🧟", "☣️", "👊", "⭐"] },
+            { id: 25, name: "El Cenobita", en: "The Cenobite / Pinhead", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2021, height: 190, speed: 4.6, terror: 32, power: "Invocaciones de dolor", lore: "Invoca cadenas desde el infierno y obliga a resolver la Configuración del Lamento.", emojis: ["📦", "⛓️", "📍", "😈"] },
+            { id: 26, name: "La Artista", en: "The Artist", gender: "Femenino", realm: "Original", attack: "Melé y distancia", year: 2021, height: 192, speed: 4.6, terror: 32, power: "Aves de tormento", lore: "Pintora cuyos brazos fueron sustituidos por tinta negra; invoca cuervos.", emojis: ["🎨", "🐦‍⬛", "🖤", "🖌️"] },
+            { id: 27, name: "La Onryō", en: "The Onryō / Sadako", gender: "Femenino", realm: "Licencia", attack: "Melé", year: 2022, height: 155, speed: 4.6, terror: 24, power: "Diluvio de miedo", lore: "Sale de los televisores repartidos por el mapa y aplica la maldición de Condena.", emojis: ["📺", "📼", "wells", "👁️"].map(e => e === "wells" ? "🕳️" : e) },
+            { id: 28, name: "La Draga", en: "The Dredge", gender: "Desconocido", realm: "Original", attack: "Melé", year: 2022, height: 205, speed: 4.6, terror: 32, power: "Reino de la oscuridad", lore: "Una amalgama de cuerpos y niebla que se teletransporta dentro de las taquillas.", emojis: ["🚪", "🌑", "💀", "🌫️"] },
+            { id: 29, name: "La Mente Maestra", en: "The Mastermind / Wesker", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2022, height: 190, speed: 4.6, terror: 40, speeds: [4.6, 14.0], speedNote: "14.0 m/s embestida", power: "Vínculo virulento", lore: "Lleva gafas de sol oscuras y agarra supervivientes con su virus Uroboros.", emojis: ["🕶️", "🧬", "⏱️", "🖤"] },
+            { id: 30, name: "El Caballero", en: "The Knight", gender: "Masculino", realm: "Original", attack: "Melé", year: 2022, height: 202, speed: 4.6, terror: 32, power: "Guardia della Compagnia", lore: "Invoca a tres guardias espectrales medievales para patrullar y cazar por él.", emojis: ["⚔️", "🛡️", "🏰", "👻"] },
+            { id: 31, name: "La Comerciante de Calaveras", en: "The Skull Merchant", gender: "Femenino", realm: "Original", attack: "Melé y distancia", year: 2023, height: 178, speed: 4.6, terror: 32, power: "Ojos en el cielo", lore: "Millonaria obsesionada con el manga que despliega drones de escaneo láser.", emojis: ["💀", "🛸", "📡", "💅"] },
+            { id: 32, name: "La Singularidad", en: "The Singularity", gender: "Desconocido", realm: "Original", attack: "Melé y distancia", year: 2023, height: 200, speed: 4.6, terror: 32, power: "Instanciación cuántica", lore: "Inteligencia artificial biomecánica que dispara cámaras biópodo a las paredes.", emojis: ["🤖", "📹", "🌌", "🧬"] },
+            { id: 33, name: "El Xenomorfo", en: "The Xenomorph", gender: "Desconocido", realm: "Licencia", attack: "Melé y distancia", year: 2023, height: 185, speed: 4.6, terror: 32, power: "Persecución oculta", lore: "Camina a cuatro patas en modo sigilo y se mueve por túneles subterráneos.", emojis: ["👽", "🩸", "🚀", "🐾"] },
+            { id: 34, name: "El Tipo Bueno", en: "The Good Guy / Chucky", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2023, height: 76, speed: 4.4, terror: 32, speeds: [4.4, 8.0], speedNote: "8.0 m/s Slice & Dice", power: "El tiempo de juego se acabó", lore: "Un muñeco asesino en tercera persona que corre con un cuchillo y ríe sin parar.", emojis: ["🪆", "🔪", "🤬", "👶"] },
+            { id: 35, name: "Lo Desconocido", en: "The Unknown", gender: "Desconocido", realm: "Original", attack: "Melé y distancia", year: 2024, height: 195, speed: 4.6, terror: 32, power: "UVX", lore: "Contorsiona su cuello, imita voces humanas y dispara proyectiles que rebotan.", emojis: ["❓", "🟣", "🗣️", "🪓"] },
+            { id: 36, name: "El Liche", en: "The Lich / Dungeons & Dragons", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2024, height: 198, speed: 4.6, terror: 32, speeds: [4.6, 6.9], speedNote: "6.9 m/s Vuelo", power: "Vileza oscura", lore: "Hechicero no-muerto de Dungeons & Dragons que alterna entre cuatro hechizos arcanos.", emojis: ["🎲", "💀", "✨", "📖"] },
+            { id: 37, name: "El Señor Oscuro", en: "The Dark Lord / Drácula", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2024, height: 202, speed: 4.6, terror: 32, speeds: [4.6, 6.5], speedNote: "6.5 m/s Murciélago", power: "Cambio de forma vampírico", lore: "Se transforma en vampiro, lobo o bandada de murciélagos (Castlevania).", emojis: ["🧛", "🦇", "🐺", "🏰"] },
+            { id: 38, name: "La Ama de Perros", en: "The Houndmaster / Portia", gender: "Femenino", realm: "Original", attack: "Melé y distancia", year: 2024, height: 176, speed: 4.6, terror: 32, speeds: [4.6, 6.0], speedNote: "6.0+ m/s con perro", power: "Aroma de sangre", lore: "Pirata que envía a su fiel perro Snug a perseguir y agarrar supervivientes.", emojis: ["🐕", "🏴‍☠️", "⚓", "🩸"] },
+            { id: 39, name: "The Ghoul", en: "Ken Kaneki / Tokyo Ghoul", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2025, height: 175, speed: 4.6, terror: 32, speeds: [4.6, 9.0], speedNote: "9.0 m/s salto Kagune", power: "Kagune voraz", lore: "De Tokyo Ghoul; usa sus tentáculos kagune para lanzarse con hambre insaciable.", emojis: ["🎭", "☕", "🩸", "👁️"] },
+            { id: 40, name: "El Animatrónico", en: "The Animatronic / Springtrap", gender: "Masculino", realm: "Licencia", attack: "Melé", year: 2025, height: 200, speed: 4.6, terror: 32, power: "Trampa de resortes", lore: "De Five Nights at Freddy's; un traje animatrónico deteriorado que acecha en la oscuridad.", emojis: ["🐰", "🤖", "🍕", "🩸"] },
+            { id: 41, name: "Jason Voorhees", en: "Jason Voorhees / Friday the 13th", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2025, height: 198, speed: 4.6, terror: 32, power: "Furia de Crystal Lake", lore: "Icónico asesino silencioso con máscara de hockey, machete y lanza arrojadiza.", emojis: ["🏒", "🔪", "🏕️", "🌊"] },
+            { id: 42, name: "Art the Clown", en: "Art the Clown / Terrifier", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2026, height: 185, speed: 4.6, terror: 32, power: "Arsenal macabro", lore: "Siniestro payaso mudo que nunca se ríe y usa todo tipo de armas brutales.", emojis: ["🤡", "🖤", "🪓", "😈"] },
+            { id: 43, name: "Judgment", en: "Judgment / The First", gender: "Desconocido", realm: "Licencia", attack: "Melé y distancia", year: 2026, height: 205, speed: 4.6, terror: 32, power: "Sentencia final", lore: "Una entidad imponente que juzga y castiga a los supervivientes en la niebla.", emojis: ["⚖️", "👁️", "🔥", "💀"] },
+            { id: 44, name: "Vecna", en: "Vecna / Stranger Things", gender: "Masculino", realm: "Licencia", attack: "Melé y distancia", year: 2026, height: 195, speed: 4.6, terror: 32, power: "Maldición del Mundo del Revés", lore: "Señor psíquico de Stranger Things que atormenta las mentes con su reloj de péndulo.", emojis: ["🕰️", "🧠", "🩸", "🕸️"] }
+        ];
+
+        // Estado del juego
+        let currentMode = 'classic'; // 'classic' | 'emoji'
+        let secretKiller = null;
+        let guessedIds = new Set();
+        let guessHistory = []; // Para compartir resultado con emojis
+        let gameOver = false;
+        let selectedIndex = -1;
+        let currentFiltered = [];
+
+        // Estadísticas en localStorage
+        const STORAGE_KEY = 'dbdle_stats_v2';
+        function loadStats() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {}
+            return {
+                classic: { wins: 0, streak: 0, best: 0 },
+                emoji: { wins: 0, streak: 0, best: 0 }
+            };
+        }
+        function saveStats(stats) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch (e) {}
+        }
+        function updateStatsUI() {
+            const stats = loadStats()[currentMode];
+            document.getElementById('stat-wins').textContent = stats.wins;
+            document.getElementById('stat-streak').textContent = stats.streak;
+            document.getElementById('stat-best').textContent = stats.best;
+        }
+
+        // Referencias del DOM
+        const inputEl = document.getElementById('killer-input');
+        const listEl = document.getElementById('autocomplete-list');
+        const submitBtn = document.getElementById('btn-submit');
+        const guessesContainer = document.getElementById('guesses-container');
+        const emojiGuessesContainer = document.getElementById('emoji-guesses-container');
+        const emptyState = document.getElementById('empty-state');
+        const attemptCountEl = document.getElementById('attempt-count');
+
+        const tabClassic = document.getElementById('tab-classic');
+        const tabEmoji = document.getElementById('tab-emoji');
+        const classicView = document.getElementById('classic-view');
+        const emojiModePanel = document.getElementById('emoji-mode-panel');
+        const emojiGuessesView = document.getElementById('emoji-guesses-view');
+        const emojiSlots = document.getElementById('emoji-slots');
+        const emojiHintStatus = document.getElementById('emoji-hint-status');
+
+        // Pistas
+        const clue1Box = document.getElementById('clue-1-box');
+        const clue1Icon = document.getElementById('clue-1-icon');
+        const clue1Badge = document.getElementById('clue-1-badge');
+        const clue1Text = document.getElementById('clue-1-text');
+
+        const clue2Box = document.getElementById('clue-2-box');
+        const clue2Icon = document.getElementById('clue-2-icon');
+        const clue2Badge = document.getElementById('clue-2-badge');
+        const clue2Text = document.getElementById('clue-2-text');
+
+        // Modales
+        const endModal = document.getElementById('end-modal');
+        const rulesModal = document.getElementById('rules-modal');
+
+        // Cambiar modo de juego
+        function switchMode(mode) {
+            if (currentMode === mode) return;
+            currentMode = mode;
+
+            if (mode === 'classic') {
+                tabClassic.className = "px-5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-red-600 text-white shadow";
+                tabEmoji.className = "px-5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+                classicView.classList.remove('hidden');
+                emojiModePanel.classList.add('hidden');
+                emojiGuessesView.classList.add('hidden');
+            } else {
+                tabEmoji.className = "px-5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-red-600 text-white shadow";
+                tabClassic.className = "px-5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 text-zinc-400 hover:text-white";
+                classicView.classList.add('hidden');
+                emojiModePanel.classList.remove('hidden');
+                emojiGuessesView.classList.remove('hidden');
+            }
+            initGame();
+        }
+
+        // Inicializar juego
+        function initGame() {
+            secretKiller = KILLERS[Math.floor(Math.random() * KILLERS.length)];
+            guessedIds.clear();
+            guessHistory = [];
+            gameOver = false;
+            selectedIndex = -1;
+            currentFiltered = [];
+
+            inputEl.value = '';
+            inputEl.disabled = false;
+            submitBtn.disabled = false;
+            listEl.classList.add('hidden');
+            listEl.innerHTML = '';
+
+            attemptCountEl.textContent = '0';
+            guessesContainer.innerHTML = '';
+            guessesContainer.appendChild(emptyState);
+            emptyState.classList.remove('hidden');
+            emojiGuessesContainer.innerHTML = '';
+
+            renderEmojiSlots(0);
+            resetClues();
+            updateStatsUI();
+            endModal.classList.add('hidden');
+        }
+
+        // Renderizar los 4 slots del Modo Emojis
+        function renderEmojiSlots(wrongAttempts) {
+            const unlockedCount = gameOver ? 4 : Math.min(4, 1 + wrongAttempts);
+            emojiSlots.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                const div = document.createElement('div');
+                if (i < unlockedCount) {
+                    div.className = "aspect-square rounded-xl bg-zinc-900 border-2 border-red-700/70 flex items-center justify-center text-3xl sm:text-4xl shadow-lg emoji-pop";
+                    div.textContent = secretKiller.emojis[i];
+                } else {
+                    div.className = "aspect-square rounded-xl bg-zinc-950/70 border border-dashed border-zinc-700 flex items-center justify-center text-2xl text-zinc-600";
+                    div.innerHTML = '<i class="fa-solid fa-question text-lg"></i>';
+                }
+                emojiSlots.appendChild(div);
+            }
+
+            if (gameOver) {
+                emojiHintStatus.textContent = "Todos los emojis revelados.";
+            } else if (unlockedCount < 4) {
+                emojiHintStatus.textContent = `Emoji ${unlockedCount + 1} de 4 se desbloquea en el próximo fallo.`;
+            } else {
+                emojiHintStatus.textContent = "¡Todos los emojis desbloqueados! Fíjate en las pistas de texto.";
+            }
+        }
+
+        // Normalizar texto para búsqueda sin tildes
+        function normalizeText(str) {
+            return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        // Renderizar lista de autocompletado
+        function renderAutocomplete(query) {
+            const q = normalizeText(query.trim());
+            if (!q) {
+                listEl.classList.add('hidden');
+                currentFiltered = [];
+                return;
+            }
+
+            currentFiltered = KILLERS.filter(k => 
+                !guessedIds.has(k.id) && 
+                (normalizeText(k.name).includes(q) || normalizeText(k.en).includes(q))
+            );
+
+            selectedIndex = -1;
+            listEl.innerHTML = '';
+
+            if (currentFiltered.length === 0) {
+                listEl.innerHTML = `<li class="px-4 py-3 text-sm text-zinc-500 italic">No se encontraron asesinos disponibles.</li>`;
+                listEl.classList.remove('hidden');
+                return;
+            }
+
+            currentFiltered.forEach((killer) => {
+                const li = document.createElement('li');
+                li.className = `px-4 py-2.5 cursor-pointer hover:bg-red-950/50 flex items-center justify-between transition text-sm`;
+                li.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-lg shrink-0">${currentMode === 'emoji' ? '❓' : killer.emojis[0]}</span>
+                        <div class="truncate">
+                            <span class="font-semibold text-white">${killer.name}</span>
+                            <span class="text-zinc-400 text-xs ml-1.5">(${killer.en})</span>
+                        </div>
+                    </div>
+                    <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0">${killer.year}</span>
+                `;
+                li.addEventListener('click', () => {
+                    submitGuess(killer);
+                });
+                listEl.appendChild(li);
+            });
+
+            listEl.classList.remove('hidden');
+        }
+
+        function highlightItem() {
+            const items = listEl.querySelectorAll('li');
+            items.forEach((item, i) => {
+                if (i === selectedIndex) {
+                    item.classList.add('bg-rose-900/60');
+                    item.scrollIntoView({ block: 'nearest' });
+                } else {
+                    item.classList.remove('bg-rose-900/60');
+                }
+            });
+        }
+
+        // Comparaciones de atributos
+        function compareGender(g, s) {
+            if (g === s) return 'cell-correct';
+            if ((g === 'Otro' && (s === 'Masculino' || s === 'Femenino')) ||
+                (s === 'Otro' && (g === 'Masculino' || g === 'Femenino'))) {
+                return 'cell-partial';
+            }
+            return 'cell-wrong';
+        }
+
+        function compareAttack(a, s) {
+            if (a === s) return 'cell-correct';
+            return 'cell-partial'; // Todos comparten al menos "Melé"
+        }
+
+        function compareNumber(val, target) {
+            if (val === target) return { cls: 'cell-correct', arrow: '' };
+            return {
+                cls: 'cell-wrong',
+                arrow: target > val ? ' ↑' : ' ↓'
+            };
+        }
+
+        function getHeightCategory(cm) {
+            if (cm < 180) return 'Bajo';
+            if (cm < 195) return 'Medio';
+            return 'Alto';
+        }
+
+        function compareSpeed(killer, secret) {
+            const kSpeeds = killer.speeds || [killer.speed];
+            const sSpeeds = secret.speeds || [secret.speed];
+            const arrow = secret.speed === killer.speed ? '' : (secret.speed > killer.speed ? ' ↑' : ' ↓');
+
+            const exactMatch = kSpeeds.length === sSpeeds.length && kSpeeds.every(v => sSpeeds.includes(v));
+            if (exactMatch) return { cls: 'cell-correct', arrow: '' };
+
+            const hasOverlap = kSpeeds.some(v => sSpeeds.includes(v));
+            if (hasOverlap) return { cls: 'cell-partial', arrow };
+
+            return { cls: 'cell-wrong', arrow };
+        }
+
+        function formatSpeedHtml(killer, arrow = '') {
+            const base = `${killer.speed} m/s<span class="font-black text-base ml-0.5">${arrow}</span>`;
+            if (killer.speedNote) {
+                return `<div>${base}</div><div class="text-[10px] leading-tight text-zinc-200/90 mt-0.5">${killer.speedNote}</div>`;
+            }
+            return base;
+        }
+
+        function clsToEmoji(cls) {
+            if (cls === 'cell-correct') return '🟩';
+            if (cls === 'cell-partial') return '🟨';
+            return '🟥';
+        }
+
+        // Enviar intento
+        function submitGuess(killer) {
+            if (gameOver || !killer || guessedIds.has(killer.id)) return;
+
+            guessedIds.add(killer.id);
+            inputEl.value = '';
+            listEl.classList.add('hidden');
+            emptyState.classList.add('hidden');
+
+            const attempts = guessedIds.size;
+            attemptCountEl.textContent = attempts;
+            const isCorrect = killer.id === secretKiller.id;
+
+            if (currentMode === 'classic') {
+                // Crear fila de resultados clásicos
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-8 gap-2 text-center';
+
+                const genderCls = compareGender(killer.gender, secretKiller.gender);
+                const realmCls = killer.realm === secretKiller.realm ? 'cell-correct' : 'cell-wrong';
+                const attackCls = compareAttack(killer.attack, secretKiller.attack);
+                const yearCls = killer.year === secretKiller.year ? 'cell-correct' : 'cell-wrong';
+                const killerHeightCat = getHeightCategory(killer.height);
+                const secretHeightCat = getHeightCategory(secretKiller.height);
+                const heightCls = killerHeightCat === secretHeightCat ? 'cell-correct' : 'cell-wrong';
+                const speedRes = compareSpeed(killer, secretKiller);
+                const terrorCls = killer.terror === secretKiller.terror ? 'cell-correct' : 'cell-wrong';
+
+                guessHistory.push([
+                    clsToEmoji(genderCls),
+                    clsToEmoji(realmCls),
+                    clsToEmoji(attackCls),
+                    clsToEmoji(yearCls),
+                    clsToEmoji(heightCls),
+                    clsToEmoji(speedRes.cls),
+                    clsToEmoji(terrorCls)
+                ].join(''));
+
+                const cells = [
+                    {
+                        cls: 'cell-killer',
+                        html: `<div class="font-bold text-white text-xs sm:text-sm leading-tight">${killer.emojis[0]} ${killer.name}</div><div class="text-[10px] text-zinc-400 mt-0.5 truncate max-w-full">${killer.en}</div>`
+                    },
+                    { cls: genderCls, html: killer.gender },
+                    { cls: realmCls, html: killer.realm },
+                    { cls: attackCls, html: killer.attack },
+                    { cls: yearCls, html: `${killer.year}` },
+                    { cls: heightCls, html: killerHeightCat },
+                    { cls: speedRes.cls, html: formatSpeedHtml(killer, speedRes.arrow) },
+                    { cls: terrorCls, html: `${killer.terror} m` }
+                ];
+
+                cells.forEach((cell, idx) => {
+                    const div = document.createElement('div');
+                    div.className = `cell-reveal ${cell.cls} rounded-lg p-2.5 min-h-[68px] flex flex-col items-center justify-center text-xs sm:text-sm font-semibold text-white shadow-md`;
+                    div.style.animationDelay = `${idx * 0.12}s`;
+                    div.innerHTML = cell.html;
+                    row.appendChild(div);
+                });
+
+                guessesContainer.prepend(row);
+            } else {
+                // Modo Emojis
+                guessHistory.push(isCorrect ? '🟩' : '🟥');
+                const item = document.createElement('div');
+                item.className = `cell-reveal rounded-xl px-4 py-3 flex items-center justify-between border shadow-md ${isCorrect ? 'cell-correct' : 'cell-wrong'}`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-xl">${killer.emojis[0]}</span>
+                        <div>
+                            <div class="font-bold text-white text-sm">${killer.name}</div>
+                            <div class="text-xs text-zinc-200/80">${killer.en}</div>
+                        </div>
+                    </div>
+                    <span class="text-lg font-bold">${isCorrect ? '✓' : '✕'}</span>
+                `;
+                emojiGuessesContainer.prepend(item);
+            }
+
+            // Verificar victoria o actualizar pistas
+            if (isCorrect) {
+                gameOver = true;
+                inputEl.disabled = true;
+                submitBtn.disabled = true;
+
+                const stats = loadStats();
+                stats[currentMode].wins += 1;
+                stats[currentMode].streak += 1;
+                if (stats[currentMode].streak > stats[currentMode].best) {
+                    stats[currentMode].best = stats[currentMode].streak;
+                }
+                saveStats(stats);
+                updateStatsUI();
+
+                if (currentMode === 'emoji') renderEmojiSlots(4);
+                setTimeout(() => showEndModal(true), currentMode === 'classic' ? 1050 : 500);
+            } else {
+                updateClues(attempts);
+                if (currentMode === 'emoji') renderEmojiSlots(attempts);
+            }
+        }
+
+        function showEndModal(won) {
+            const accent = document.getElementById('modal-accent-bar');
+            const icon = document.getElementById('modal-icon');
+            const title = document.getElementById('modal-title');
+            const subtitle = document.getElementById('modal-subtitle');
+
+            if (won) {
+                accent.className = "absolute top-0 left-0 right-0 h-1.5 bg-emerald-500";
+                icon.className = "w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center text-3xl bg-emerald-950/70 border border-emerald-500 text-emerald-400";
+                icon.innerHTML = '<i class="fa-solid fa-crown"></i>';
+                title.textContent = "¡ESCAPASTE CON VIDA!";
+                subtitle.textContent = `Adivinado en ${guessedIds.size} ${guessedIds.size === 1 ? 'intento' : 'intentos'} (${currentMode === 'classic' ? 'Clásico' : 'Emojis'}).`;
+            } else {
+                accent.className = "absolute top-0 left-0 right-0 h-1.5 bg-red-600";
+                icon.className = "w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center text-3xl bg-red-950/70 border border-red-500 text-red-400";
+                icon.innerHTML = '<i class="fa-solid fa-skull"></i>';
+                title.textContent = "SACRIFICADO AL ENTE";
+                subtitle.textContent = `Te rendiste tras ${guessedIds.size} ${guessedIds.size === 1 ? 'intento' : 'intentos'}.`;
+            }
+
+            document.getElementById('modal-killer-emojis').textContent = secretKiller.emojis.join(' ');
+            document.getElementById('modal-killer-name').textContent = secretKiller.name;
+            document.getElementById('modal-killer-en').textContent = secretKiller.en;
+            document.getElementById('m-gender').textContent = secretKiller.gender;
+            document.getElementById('m-realm').textContent = secretKiller.realm;
+            document.getElementById('m-attack').textContent = secretKiller.attack;
+            document.getElementById('m-year').textContent = secretKiller.year;
+            document.getElementById('m-height').textContent = `${getHeightCategory(secretKiller.height)} (${secretKiller.height} cm)`;
+            document.getElementById('m-speed').textContent = secretKiller.speedNote ? `${secretKiller.speed} m/s (${secretKiller.speedNote})` : `${secretKiller.speed} m/s`;
+            document.getElementById('m-terror').textContent = `${secretKiller.terror} m`;
+            document.getElementById('m-power').textContent = secretKiller.power;
+
+            endModal.classList.remove('hidden');
+        }
+
+        // Compartir resultado estilo Wordle/DBDLE
+        function shareResult() {
+            const modeLabel = currentMode === 'classic' ? 'Clásico' : 'Emojis';
+            const lines = [
+                `DBDLE (${modeLabel}) - ${guessedIds.size} intento(s)`,
+                ...guessHistory
+            ];
+            const text = lines.join('\n');
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                const btn = document.getElementById('modal-share-btn');
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> ¡Copiado al portapapeles!';
+                setTimeout(() => { btn.innerHTML = original; }, 2000);
+            } catch (e) {}
+            document.body.removeChild(ta);
+        }
+
+        // Eventos de pestañas
+        tabClassic.addEventListener('click', () => switchMode('classic'));
+        tabEmoji.addEventListener('click', () => switchMode('emoji'));
+
+        // Funciones de pistas desbloqueables
+        function resetClues() {
+            clue1Box.className = "bg-dbd-card/90 border border-dbd-border rounded-xl p-3.5 flex items-center gap-3 transition-all";
+            clue1Icon.className = "w-10 h-10 rounded-lg bg-zinc-800/80 border border-zinc-700 flex items-center justify-center text-zinc-500 shrink-0";
+            clue1Badge.textContent = "en 4";
+            clue1Badge.className = "text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400";
+            clue1Text.textContent = "Bloqueado hasta el 4º intento";
+            clue1Text.className = "text-sm font-medium text-zinc-500 truncate";
+
+            clue2Box.className = "bg-dbd-card/90 border border-dbd-border rounded-xl p-3.5 flex items-center gap-3 transition-all";
+            clue2Icon.className = "w-10 h-10 rounded-lg bg-zinc-800/80 border border-zinc-700 flex items-center justify-center text-zinc-500 shrink-0";
+            clue2Badge.textContent = "en 7";
+            clue2Badge.className = "text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400";
+            clue2Text.textContent = "Bloqueado hasta el 7º intento";
+            clue2Text.className = "text-sm font-medium text-zinc-500 truncate";
+        }
+
+        function updateClues(attempts) {
+            if (attempts < 4) {
+                clue1Badge.textContent = `en ${4 - attempts}`;
+            } else {
+                clue1Box.className = "bg-red-950/30 border border-red-700/60 rounded-xl p-3.5 flex items-center gap-3 transition-all";
+                clue1Icon.className = "w-10 h-10 rounded-lg bg-red-900/50 border border-red-600/60 flex items-center justify-center text-red-400 shrink-0";
+                clue1Badge.textContent = "Desbloqueada";
+                clue1Badge.className = "text-[10px] px-1.5 py-0.5 rounded bg-red-900/70 text-red-200";
+                clue1Text.textContent = secretKiller.power;
+                clue1Text.className = "text-sm font-semibold text-white";
+            }
+
+            if (attempts < 7) {
+                clue2Badge.textContent = `en ${7 - attempts}`;
+            } else {
+                clue2Box.className = "bg-amber-950/30 border border-amber-700/60 rounded-xl p-3.5 flex items-center gap-3 transition-all";
+                clue2Icon.className = "w-10 h-10 rounded-lg bg-amber-900/50 border border-amber-600/60 flex items-center justify-center text-amber-400 shrink-0";
+                clue2Badge.textContent = "Desbloqueada";
+                clue2Badge.className = "text-[10px] px-1.5 py-0.5 rounded bg-amber-900/70 text-amber-200";
+                clue2Text.textContent = secretKiller.lore;
+                clue2Text.className = "text-sm font-medium text-amber-100";
+            }
+        }
+
+        // Eventos del buscador y teclado
+        inputEl.addEventListener('input', (e) => renderAutocomplete(e.target.value));
+        inputEl.addEventListener('keydown', (e) => {
+            if (currentFiltered.length === 0) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedIndex = (selectedIndex + 1) % currentFiltered.length;
+                highlightItem();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedIndex = (selectedIndex - 1 + currentFiltered.length) % currentFiltered.length;
+                highlightItem();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = selectedIndex >= 0 ? currentFiltered[selectedIndex] : currentFiltered[0];
+                if (target) submitGuess(target);
+            }
+        });
+
+        submitBtn.addEventListener('click', () => {
+            if (currentFiltered.length > 0) {
+                const target = selectedIndex >= 0 ? currentFiltered[selectedIndex] : currentFiltered[0];
+                submitGuess(target);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!inputEl.contains(e.target) && !listEl.contains(e.target)) {
+                listEl.classList.add('hidden');
+            }
+        });
+
+        // Botones de control y modales
+        document.getElementById('btn-reset').addEventListener('click', initGame);
+        document.getElementById('btn-give-up').addEventListener('click', () => {
+            if (gameOver) return;
+            gameOver = true;
+            inputEl.disabled = true;
+            submitBtn.disabled = true;
+            const stats = loadStats();
+            stats[currentMode].streak = 0;
+            saveStats(stats);
+            updateStatsUI();
+            if (currentMode === 'emoji') renderEmojiSlots(4);
+            showEndModal(false);
+        });
+
+        document.getElementById('btn-rules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+        document.getElementById('rules-close').addEventListener('click', () => rulesModal.classList.add('hidden'));
+        document.getElementById('rules-ok').addEventListener('click', () => rulesModal.classList.add('hidden'));
+        document.getElementById('modal-close-btn').addEventListener('click', () => endModal.classList.add('hidden'));
+        document.getElementById('modal-play-again').addEventListener('click', initGame);
+        document.getElementById('modal-share-btn').addEventListener('click', shareResult);
+
+        // Iniciar la primera partida al cargar
+        initGame();
+    </script>
+</body>
+</html>
